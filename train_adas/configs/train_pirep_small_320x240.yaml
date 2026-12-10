@@ -1,0 +1,31 @@
+# Candidate B1-Small: Higher-capacity Re-parameterizable Edge Model (320x240 native 4:3)
+experiment_name: "B1_pirep_small_320x240"
+seed: 2026
+use_cuda: true
+amp: true
+
+model:
+  arch: "pirep_small"
+  input_hw: [240, 320]
+  kwargs: {}
+
+data:
+  dataset_dirs:
+    - "datasets/synth_full_v1"
+  train_split: "train"
+  val_split: "val"
+  augment: true
+
+loss:
+  w_road: 1.0
+  w_lane: 2.4
+  w_det_hm: 1.2
+  w_det_reg: 1.5
+
+train:
+  epochs: 35
+  batch_size: 24
+  lr: 0.0022
+  weight_decay: 0.00015
+  num_workers: 0
+  early_stopping_patience: 12

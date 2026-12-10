@@ -1,0 +1,21 @@
+# Virtual environment & Python cache
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Datasets & large generated artifacts (keep metadata/schemas only)
+datasets/synthetic_*/
+datasets/real_*/
+datasets/public_*/
+datasets/unified_*/
+
+# Checkpoints & heavy weights
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.ckpt
+
+# Temporary scratch & logs
+*.log
+logs/
+tmp/

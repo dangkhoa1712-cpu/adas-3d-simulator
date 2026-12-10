@@ -1,0 +1,171 @@
+--- adas_car_demo.ino
++++ adas_car_demo_usbtele.ino
+@@ -149,6 +149,16 @@
+ unsigned long brakeStarted = 0, brakePulseStarted = 0;
+ int brakePulses = 0;
+ 
++// ---- USB telemetry (usbProto 1) : added by apply_usb_telemetry_patch.py ----
++const char* FW_TAG = "V2-usbtele1";
++uint32_t bootId = 0;
++uint32_t usbSeq = 0;
++unsigned long lastUsbTelemetry = 0;
++const unsigned long USB_TELEMETRY_INTERVAL = 100;
++unsigned long assistCount = 0;
++bool ledLeftOut = false, ledRightOut = false;
++String stopReason = "BOOT";
++
+ 
+ // =====================================================
+ // HELPERS
+@@ -296,6 +306,7 @@
+   bool leftOutput = hazard ? blinkState : (left ? blinkState : rearOutput);
+   bool rightOutput = hazard ? blinkState : (right ? blinkState : rearOutput);
+   if (brakeSolid) { leftOutput=true; rightOutput=true; }
++  ledLeftOut = leftOutput; ledRightOut = rightOutput;
+   digitalWrite(LED_LEFT_PIN, leftOutput ? HIGH : LOW);
+   digitalWrite(LED_RIGHT_PIN, rightOutput ? HIGH : LOW);
+ }
+@@ -329,6 +340,7 @@
+   adasHazard = false;
+   brakeSolid = false;
+   brakePulses = 0; // releasing the button must not flash the rear lamps
++  stopReason = "RELEASE";
+   stopCar();
+   centerSteering();
+   applyLights();
+@@ -348,19 +360,22 @@
+   unsigned long now = millis();
+   if (controlMode == MODE_MANUAL && manualIntent != 0 && now - lastManualCommand > MANUAL_TIMEOUT) {
+     releaseDrive();
++    stopReason = "MANUAL_TIMEOUT";
+     return;
+   }
+   bool requested = controlMode == MODE_AUTO || manualIntent == 1;
+   if (!requested) return;
+   if (demoStopLatched) { demoStop(true); return; }
+-  if (!demoFresh) { stopCar(); centerSteering(); adasSignal=0; adasHazard=false; return; }
++  if (!demoFresh) { if (driveDirection != 0) stopReason = "NO_ASSIST_YET"; stopCar(); centerSteering(); adasSignal=0; adasHazard=false; return; }
+   if (now - demoLastFrame > DEMO_TIMEOUT) {
+     if (driveDirection != 0 || demoFresh) demoStopLatched = true;
++    stopReason = "ASSIST_TIMEOUT";
+     demoStop(true);
+     return;
+   }
+   if (demoPhase == "STOP" || demoPhase == "WAIT") {
+     if (demoPhase == "STOP" || driveDirection != 0) demoStopLatched = true;
++    stopReason = demoPhase == "STOP" ? "ADAS_STOP" : "ADAS_WAIT";
+     demoStop(demoPhase == "STOP");
+     return;
+   }
+@@ -546,6 +561,7 @@
+       now - lastManualCommand > MANUAL_TIMEOUT) {
+     stopCar();
+     centerSteering();
++    stopReason = "MANUAL_FAILSAFE";
+     Serial.println("MANUAL FAILSAFE");
+   }
+ 
+@@ -555,6 +571,7 @@
+     stopCar();
+     centerSteering();
+     brakeStop();
++    stopReason = "AUTO_FAILSAFE";
+     Serial.println("AUTO FAILSAFE");
+   }
+ }
+@@ -568,7 +585,7 @@
+ // STATE JSON & BROADCAST
+ // =====================================================
+ 
+-String buildStateJson() {
++String buildStateJsonEx(bool usbExtras) {
+   String json = "{";
+ 
+   json += "\"mode\":\"";
+@@ -599,9 +616,25 @@
+   json += ",\"manualIntent\":" + String(manualIntent);
+   json += ",\"adasPhase\":\"" + demoPhase + "\"";
+   json += ",\"adasSignal\":" + String(adasSignal);
++  if (usbExtras) {
++  json += ",\"usbProto\":1,\"fw\":\"" + String(FW_TAG) + "\"";
++  json += ",\"seq\":" + String(usbSeq) + ",\"ms\":" + String(millis()) + ",\"boot\":" + String(bootId);
++  json += ",\"piAgeMs\":" + String(lastPiSeen == 0 ? -1L : (long)(millis() - lastPiSeen));
++  json += ",\"assistAgeMs\":" + String(demoFresh ? (long)(millis() - demoLastFrame) : -1L);
++  json += ",\"assistCount\":" + String(assistCount);
++  json += ",\"manualAgeMs\":" + String((long)(millis() - lastManualCommand));
++  json += ",\"pwmPct\":" + String(driveDirection == 0 ? 0 : speedPercent);
++  json += ",\"pwmDuty\":" + String(driveDirection == 0 ? 0 : constrain(map(speedPercent, 0, 100, 0, 255), 0, 255));
++  json += ",\"ledL\":" + String(ledLeftOut ? "true" : "false");
++  json += ",\"ledR\":" + String(ledRightOut ? "true" : "false");
++  json += ",\"stopReason\":\"" + stopReason + "\"";
++  }
+   json += "}";
+   return json;
+ }
++
++// Original signature kept: WebSocket/UART replies stay as short as before (UART is 115200 baud).
++String buildStateJson() { return buildStateJsonEx(false); }
+ 
+ void sendStateToClient(uint8_t clientNumber) {
+   String payload = buildStateJson();
+@@ -704,7 +737,7 @@
+     }
+     int angle=angleText.toInt();
+     if (angle < -20 || angle > 20) { replyCommand(source, wsClient, "ERR,ANGLE"); return; }
+-    demoPhase=phase; demoAngle=angle; demoLastFrame=millis(); demoFresh=true;
++    demoPhase=phase; demoAngle=angle; demoLastFrame=millis(); demoFresh=true; assistCount++;
+     updateDemo(); markStateDirty();
+     replyCommand(source, wsClient, "OK,ASSIST");
+     return;
+@@ -766,6 +799,7 @@
+   // ---- STOP ----
+   if (name == "STOP") {
+     brakeStop();
++    stopReason = source == SOURCE_WEBSOCKET ? "STOP_CMD_WS" : "STOP_CMD_PI";
+     if (demoEnabled) demoStopLatched = true;
+     clearDemoIntent();
+     if (source == SOURCE_WEBSOCKET && controlMode == MODE_AUTO) setControlMode(MODE_MANUAL);
+@@ -923,6 +957,7 @@
+     case WStype_DISCONNECTED:
+       Serial.printf("WS DISCONNECT: %u\n", clientNumber);
+       if (controlMode == MODE_MANUAL) {
++        stopReason = "WS_DISCONNECT";
+         stopCar();
+         centerSteering();
+       }
+@@ -3028,6 +3063,17 @@
+ </html>
+ )HTML";
+ 
++// One JSON line on USB Serial every USB_TELEMETRY_INTERVAL ms. Never blocks: if the TX buffer
++// lacks room the line is skipped (the laptop sees a seq gap). Debug lines may interleave.
++void updateUsbTelemetry() {
++  unsigned long now = millis();
++  if (now - lastUsbTelemetry < USB_TELEMETRY_INTERVAL) return;
++  lastUsbTelemetry = now;
++  usbSeq++;
++  String payload = buildStateJsonEx(true);
++  if (Serial.availableForWrite() >= (int)payload.length() + 2) Serial.println(payload);
++}
++
+ void handleRoot() {
+   httpServer.send_P(200, "text/html; charset=utf-8", MAIN_PAGE);
+ }
+@@ -3037,8 +3083,10 @@
+ // =====================================================
+ 
+ void setup() {
++  Serial.setTxBufferSize(1024);   // before begin(): USB lines must not block the control loop
+   Serial.begin(115200);
+   delay(300);
++  bootId = (uint32_t)esp_random() & 0x7FFFFFFF;
+ 
+   // ---- Motor GPIO ----
+   pinMode(IN1_PIN, OUTPUT);
+@@ -3121,4 +3169,5 @@
+   updateFailsafe();
+   updateVolumeSave();
+   updateStateBroadcast();
+-}
++  updateUsbTelemetry();
++}

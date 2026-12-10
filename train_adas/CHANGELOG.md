@@ -1,0 +1,38 @@
+# CHANGELOG — Nhiệm vụ B (`train_adas`)
+
+## [Unreleased]
+### Fixed
+- Select the adjacent lane boundaries enclosing the vehicle instead of falling back to the middle third of the road. Fit dashed markings across gaps and preserve the geometric center when boundaries extend outside the image.
+- Smooth lane visualization across video frames, hold missing observations for at most five frames, and reset state for each independent image/video. Overlay reports observed/held/lost; no steering policy or model weights are changed.
+- Added regression coverage for outer lanes, curves, lane changes, dropouts, resolution changes, and offscreen dashed boundaries.
+
+## [1.0.0] - 2026-12-08
+### Kiến trúc Edge AI, Huấn luyện RTX 3050, Xuất ONNX & Đối chiếu Thực tế (Giai đoạn 8 – 16)
+- Thiết kế và triển khai hai họ kiến trúc đa nhiệm chuyên biệt cho Raspberry Pi 4 (`models/architectures.py`):
+  - `PiRepADAS` (`pirep_nano` 250K fused params, `pirep_small` 421K fused params): CNN tái tham số hóa cấu trúc, gộp thành mạng đơn nhánh phẳng khi suy luận, `0 PRelu / 0 ConvTranspose / 0 ScatterND / 0 Softmax`.
+  - `MobileV3ADAS` (`mobilev3_small` 219K params): Backbone `MobileNetV3-Small` pretrained ImageNet kết hợp FPN nhẹ và Anchor-free CenterNet-lite stride-8 Head.
+- Tối ưu `EdgeDeployWrapper` (`export/onnx_exporter.py`) với `ArgMax + Cast(uint8)` và `3x3 MaxPool` ngay trong đồ thị ONNX, giảm thời gian hậu xử lý xuống `~0.30 ms` và đạt `0` pixel sai lệch mask giữa PyTorch và ONNX Runtime.
+- Xây dựng pipeline huấn luyện AMP FP16 (`training/dataset.py`, `losses/multitask_loss.py`, `evaluation/metrics.py`, `training/trainer.py`) có cache RAM tốc độ cao, Masked Loss cho mẫu thiếu nhãn, và tích hợp trực tiếp hàm `ego_lane()` của xe thật để chấm điểm sai số tâm làn.
+- Sinh và kiểm chứng bộ dữ liệu `datasets/synth_full_v1` (`2,400` mẫu, `300` kịch bản độc lập, `4,674` đối tượng, `0` lỗi).
+- Hoàn tất huấn luyện 3 model (`B1_pirep_nano_320x240`, `B1_mobilev3_320x240`, `B1_pirep_small_320x240`), đánh giá trên tập Test Holdout 240 ảnh (`PiRepADAS-Small` đạt `Road IoU = 0.9870`, `Lane F1 = 0.9441`, `4-class mAP@50 = 0.8533`, sai số tâm làn `0.10%`).
+- Đánh giá Zero-Shot trên 35 ảnh camera OV5647 thực tế từ Pi (`ADAS_XE/log_tu_pi/`): nâng tỷ lệ `CLEAR_CANDIDATE` từ `17.14%` (TriLiteNet-Tiny-256) lên `94.29%` (`PiRepADAS-Small`), khắc phục ca mất đường `f8_012/014` và loại bỏ nhiễu cửa sổ VNC `000_raw`.
+- Thực nghiệm lượng tử hóa tĩnh `INT8 QDQ` (`export/quantize_and_compare.py`), đóng gói Adapter tích hợp không xâm lấn `deployment/pi_adas_adapter.py`, bộ benchmark Pi 4 `benchmarks/pi4_hardware_benchmark.py`, và hoàn thiện bộ tài liệu hướng dẫn (`docs/`, `reports/07_final_research_and_comparison_report.md`).
+
+## [0.2.0] - 2026-12-07
+### Môi trường Huấn luyện & Dataset Generator (Giai đoạn 3 – 7)
+- Thiết lập môi trường `.venv` (Python 3.12) với `torch==2.6.0+cu124` (kích hoạt GPU NVIDIA GeForce RTX 3050 Laptop), `panda3d==1.10.16`, `onnx`, `onnxruntime`, `opencv-python`, `scipy`, `matplotlib`.
+- Xây dựng **Dual-Pass Panda3D Dataset Generator** (`dataset_generator/content3d.py`, `renderer.py`, `generate.py`):
+  - Tái sử dụng engine `Test_adas_3D` ở chế độ `offscreen` mà không sửa mã gốc.
+  - Mở rộng mô hình 3D procedural cho vật cản `cone` (cọc tiêu) và `barrier` (rào chắn/thùng chắn) bên cạnh `car` và `truck`.
+  - Pass 1 kết xuất ảnh RGB sạch với Domain Randomization (đường 2–3 làn, đường thẳng/cong, vạch liền/đứt/biên/mờ/mất đoạn, bóng đổ mặt đường, biến thiên ánh sáng, rung/lệch camera và hiệu ứng quang học OV5647 vignetting/noise/blur).
+  - Pass 2 kết xuất Flat Color-ID không răng cưa để trích xuất nhãn Pixel-exact `masks_road` (`drivable_road` loại trừ vùng bị vật cản chiếm chỗ), `masks_lane` đa lớp (`0..4`) và `labels_det` kèm tỷ lệ `visibility_ratio` (occlusion).
+- Xây dựng công cụ kiểm chứng tự động & xuất overlay `data_tools/verify_and_visualize.py`, công cụ nhập dữ liệu camera OV5647 thực tế & xuất manifest Label Studio `data_tools/real_capture_and_prelabel.py`, cùng báo cáo đánh giá dataset công khai `reports/03_public_datasets_assessment.md`.
+- Sinh và kiểm chứng thành công bộ Pilot Dataset 200 mẫu (`datasets/synth_pilot_v1`) với `0` lỗi và `0%` rò rỉ kịch bản giữa `train/val/test`.
+
+## [0.1.0] - 2026-12-07
+### Khảo sát & Khởi tạo
+- Khảo sát toàn bộ kiến trúc ADAS hiện tại (`ADAS_XE/pi_recovery_moi_nhat` fix8b, firmware ESP32-S3 rev52, lịch sử benchmark TriLiteNet Tiny 320/256/192 và YOLOP).
+- Giải phẫu đồ thị ONNX của TriLiteNet Tiny (`151,360` params) và xác định các điểm nghẽn trên ARM Cortex-A72: `27 PRelu`, `6 ConvTranspose`, `2 full-res Softmax`, `6 ScatterND`, và chi phí letterbox vuông `320x320`.
+- Kiểm tra phần cứng máy tính huấn luyện Windows 11 (i5-12500H, 16GB RAM, RTX 3050 4GB VRAM, CUDA 12.9, ổ `D:` trống 16.16 GB).
+- Khảo sát mã nguồn `Test_adas_3D` (Panda3D 1.10.16, chế độ offscreen).
+- Tạo cấu trúc thư mục độc lập tại `D:\DO_AN_MH\da2\train_adas\`, thiết lập `.gitignore`, báo cáo khảo sát `reports/01_system_and_hardware_survey.md` và chuẩn dữ liệu `docs/DATASET_SCHEMA.md`.

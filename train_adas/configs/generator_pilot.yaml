@@ -1,0 +1,79 @@
+# Cấu hình sinh Dataset thử nghiệm (Pilot Batch ~200 ảnh) - Giai đoạn 3 & 4
+dataset_name: "synth_pilot"
+version: "1.0"
+output_dir: "datasets/synth_pilot_v1"
+seed: 20261207
+
+# Hiệu chuẩn theo camera CSI OV5647 trên Raspberry Pi 4 (tỷ lệ 4:3, 640x480)
+camera:
+  width: 640
+  height: 480
+  base_pos: [0.0, 0.60, 1.22]      # [x_right, y_forward, z_up] trên hệ xe mô phỏng
+  base_hfov_deg: 66.0              # Góc nhìn ngang tương đương OV5647 (~65-68 độ sau crop/4:3)
+  base_pitch_deg: -3.2
+  base_yaw_deg: 0.0
+  base_roll_deg: 0.0
+  # Domain Randomization cho pose camera (rung lắc / sai số lắp đặt hợp lý)
+  jitter:
+    x_m: [-0.06, 0.06]
+    z_m: [-0.08, 0.08]
+    hfov_deg: [-3.0, 3.0]
+    pitch_deg: [-2.2, 1.8]
+    yaw_deg: [-2.0, 2.0]
+    roll_deg: [-1.8, 1.8]
+
+# Cấu hình chia tập theo Scenario độc lập (tuyệt đối không trộn frame cùng scenario)
+generation:
+  num_scenarios: 40                # 40 kịch bản độc lập x 5 frame/kịch bản = 200 mẫu
+  frames_per_scenario: 5
+  step_distance_m: [7.0, 12.0]     # Khoảng bước dọc mỗi frame để giảm trùng lặp
+  split_ratios:
+    train: 0.75                    # 30 scenarios (150 ảnh)
+    val: 0.15                      # 6 scenarios (30 ảnh)
+    test: 0.10                     # 4 scenarios (20 ảnh - chỉ để test sim; test xe thật tách riêng)
+
+# Domain Randomization mặt đường, làn đường, phương tiện & vật cản
+domain_randomization:
+  lanes_choices: [2, 2, 3]         # Ưu tiên đường 2 làn (trọng tâm đề tài) + đường 3 làn (tương thích Test3D)
+  lane_width_m: [3.1, 3.8]
+  shoulder_m: [1.2, 2.6]
+  curve_prob: 0.55                 # 55% đường cong, 45% đường thẳng
+  curve_length_m: [90.0, 180.0]
+  curve_amp_m: [-14.0, 14.0]       # Âm = cong trái, Dương = cong phải
+  marking:
+    edge_width_m: [0.12, 0.20]
+    lane_width_m: [0.11, 0.19]
+    brightness: [0.52, 0.96]       # Bao gồm cả vạch mờ (0.52) tới vạch rõ (0.96)
+    dash_m: [2.2, 4.0]
+    gap_m: [3.5, 7.0]
+    solid_divider_prob: 0.30       # Xác suất vạch phân làn là vạch liền
+    dashed_edge_prob: 0.12         # Xác suất vạch biên là vạch đứt
+    missing_gap_prob: 0.25         # 25% kịch bản có đoạn mất/mờ hẳn vạch đường
+  ego_pose:
+    # Bao phủ: giữa làn, lệch trái/phải, đi chéo vào làn
+    mode_weights:
+      centered: 0.45               # Lệch nhẹ [-0.25, 0.25] m, yaw [-2, 2] deg
+      offset: 0.35                 # Lệch làn [-1.15, 1.15] m, yaw [-4, 4] deg
+      diagonal: 0.20               # Đi chéo / chuyển hướng yaw [-11, 11] deg
+  traffic:
+    empty_road_prob: 0.18          # 18% cảnh đường trống hoàn toàn (học giữ làn thuần & giảm false positive)
+    max_objects: 5
+    distance_range_m: [5.5, 68.0]  # Từ rất gần (cần STOP) tới xa
+    class_weights:
+      car: 0.45
+      truck: 0.20
+      cone: 0.20
+      barrier: 0.15
+  environment:
+    asphalt_base: [0.18, 0.42]
+    cast_shadow_prob: 0.45         # Bóng đổ cây/cột ngang mặt đường
+    sun_pitch_deg: [-68.0, -22.0]
+    sun_heading_deg: [-120.0, 120.0]
+    sun_intensity: [0.70, 1.25]
+    ambient_intensity: [0.32, 0.68]
+    fog_density: [0.0, 0.0015]
+  sensor_effects:                  # Nhiễu hậu kỳ chỉ áp lên ảnh RGB (không làm sai nhãn GT)
+    exposure_gamma: [0.78, 1.28]
+    motion_blur_prob: 0.25
+    gaussian_noise_prob: 0.35
+    noise_sigma: [2.0, 8.5]

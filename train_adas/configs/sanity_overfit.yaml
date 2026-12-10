@@ -1,0 +1,33 @@
+# Sanity Overfit Check (16 samples, no augmentation) to verify multi-task loss & gradient flow
+experiment_name: "sanity_overfit_check"
+seed: 42
+use_cuda: true
+amp: true
+
+model:
+  arch: "pirep_nano"
+  input_hw: [240, 320]
+  kwargs: {}
+
+data:
+  dataset_dirs:
+    - "datasets/synth_pilot_v1"
+  train_split: "train"
+  val_split: "train"
+  augment: false
+  max_train_samples: 16
+  max_val_samples: 16
+
+loss:
+  w_road: 1.0
+  w_lane: 2.2
+  w_det_hm: 1.2
+  w_det_reg: 1.5
+
+train:
+  epochs: 75
+  batch_size: 4
+  lr: 0.004
+  weight_decay: 0.0001
+  num_workers: 0
+  early_stopping_patience: 75

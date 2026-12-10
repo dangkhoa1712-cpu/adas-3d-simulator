@@ -1,0 +1,33 @@
+# Fine-tune B1_pirep_small_320x240 on Full v1 + Video Hard Cases v2 with Thin-Lane Preservation & Window Chrome
+experiment_name: "B1_pirep_small_320x240_v2"
+seed: 202612
+use_cuda: true
+amp: true
+
+model:
+  arch: "pirep_small"
+  input_hw: [240, 320]
+  kwargs: {}
+
+data:
+  dataset_dirs:
+    - "datasets/synth_full_v1"
+    - "datasets/synth_video_hard_v2"
+  train_split: "train"
+  val_split: "val"
+  augment: true
+
+loss:
+  w_road: 1.0
+  w_lane: 2.6
+  w_det_hm: 1.35
+  w_det_reg: 1.55
+
+train:
+  init_weights: "checkpoints/B1_pirep_small_320x240/best.pt"
+  epochs: 16
+  batch_size: 24
+  lr: 0.00085
+  weight_decay: 0.00015
+  num_workers: 0
+  early_stopping_patience: 10

@@ -1,0 +1,13 @@
+/.python/
+/.uv-cache/
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+logs/
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key

@@ -1,0 +1,4 @@
+panda3d==1.10.16
+pyserial>=3.5
+websockets>=12
+numpy>=1.26

@@ -1,0 +1,32 @@
+# Candidate B1-MobileV3: Pretrained MobileNetV3-Small Backbone + Custom Multi-Task Heads (320x240)
+experiment_name: "B1_mobilev3_320x240"
+seed: 2026
+use_cuda: true
+amp: true
+
+model:
+  arch: "mobilev3_small"
+  input_hw: [240, 320]
+  kwargs:
+    pretrained: true
+
+data:
+  dataset_dirs:
+    - "datasets/synth_full_v1"
+  train_split: "train"
+  val_split: "val"
+  augment: true
+
+loss:
+  w_road: 1.0
+  w_lane: 2.4
+  w_det_hm: 1.2
+  w_det_reg: 1.5
+
+train:
+  epochs: 35
+  batch_size: 24
+  lr: 0.0020
+  weight_decay: 0.00015
+  num_workers: 0
+  early_stopping_patience: 12

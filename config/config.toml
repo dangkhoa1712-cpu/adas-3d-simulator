@@ -1,0 +1,104 @@
+# ADAS 3D closed-loop tester - configuration.
+# Every value marked ASSUMED is a guess to be calibrated; none was measured.
+
+[run]
+fake_telemetry = false          # true = FAKE telemetry (also selectable with --fake). Never gives PASS.
+log_dir = "logs"
+tick_hz = 60                    # Tk/Panda pump rate; render is capped by camera.fps
+
+[usb]                           # USB is RECEIVE-ONLY. No motion command is ever written here.
+port = "auto"                    # "auto" = scan and pick the ESP32-S3 USB port; or a fixed name such as "COM5"
+baud = 115200
+loss_timeout_ms = 300           # last ESP state is held up to this long; then the car stops ("mất tín hiệu") and the run is INVALID
+expected_period_ms = 100
+stale_warn_ms = 200             # warn (banner + event) when ESP data is older than this; run is INVALID at loss_timeout_ms
+
+[websocket]                     # laptop drive mode: app -> ESP32 directly, like the phone page (ESP32 AP "ADAS_Car", port 81)
+url = "ws://192.168.4.1:81/"    # changeable here or with --ws. NOT opened in the default "drive by phone" mode.
+keep_interval_ms = 200          # same as the phone page: KEEP every 200 ms only while forward is held
+connect_timeout_s = 3
+
+[control]                       # laptop-drive feel; mirrors the phone page (steer grows from 0 at 90 deg/s, release = STEER,0)
+level_default = 100             # SPEED,<n> sent before DRIVE,F (phone page default 100)
+level_min = 20
+level_max = 100
+steer_tap = 0.0
+steer_hold_delay_s = 0.0
+steer_ramp_per_s = 1.0          # fraction of 90 deg per second  (phone page: 30 + steerSpeed*1.2 = 90 deg/s at 50 %)
+steer_limit = 1.0
+steer_return_per_s = 1000.0     # release returns to 0 at once
+key_repeat_guard_s = 1.2        # after a forced clear (focus/link loss) an auto-repeating key must not re-arm the throttle
+
+[fake]
+scripted_cmds = false           # FAKE only: let scenario steps (DRIVE/STEER/...) act on the fake car. Default OFF. Never used in REAL.
+
+[servo]                         # confirmed non-binding values
+left = 50
+center = 90
+right = 130
+# Which way the vehicle turns when servo > center.
+# Firmware V4: STEERING_REVERSED=false, wheel<0 (left) -> servoLeft(50)  => servo>90 turns "right".
+# Firmware V2/V3: STEERING_REVERSED=true => "left".  Either way it is unverified:
+# MUST be checked with the left/right test (scenario T_LR), then set steer_direction_verified=true.
+servo_high_turns = "left"
+steer_direction_verified = false
+
+[vehicle]
+wheelbase_m = 2.7               # ASSUMED virtual vehicle
+length_m = 4.5
+width_m = 1.8
+max_wheel_deg = 30.0            # ASSUMED wheel angle at servo limit (not the servo angle difference)
+steer_source = "servo"          # "servo" (applied servo angle) or "wheel" (firmware UI wheel field)
+
+[speed_table]                   # RATIOS between PWM levels (100 -> 1.0); absolute scale = MAX_SPEED_MS in vehicle.py. ASSUMED.
+"0" = 0.0
+"80" = 5.5
+"93" = 7.0
+"100" = 8.0
+
+[dynamics]                      # virtual-car motion model. ALL ASSUMED, not measured; calibrate against the real car.
+# Speed parameters (MAX_SPEED_MS, ACCEL_TIME, SLOW_TIME, BRAKE_TIME, STOP_SNAP_SPEED) are constants at the top of adas3d/vehicle.py.
+enabled = true                  # false = legacy instantaneous speed (unit tests only)
+steer_rate_deg_s = 90.0         # max front-wheel angle rate (servo already slews on the ESP; this is the wheel/linkage)
+
+[timeouts]                      # firmware baseline. Do not raise to make a test pass.
+assist_age_limit_ms = 300       # Pi image age gate (Pi side)
+assist_timeout_ms = 400         # ESP DEMO_TIMEOUT
+manual_timeout_ms = 600         # ESP MANUAL_TIMEOUT
+keep_period_ms = 200
+reaction_margin_ms = 100
+
+[camera]                        # dash camera rigidly attached to virtual car
+size = [1280, 720]
+fps = 30
+fullscreen = false
+origin = [0, 0]
+borderless = false
+pos = [0.0, 0.6, 1.25]          # x right, y forward, z up, relative to car origin (rear axle centre)
+pitch_deg = -2.0
+heading_deg = 0.0
+roll_deg = 0.0
+hfov_deg = 70.0
+
+[monitor]
+layout = "auto"                 # auto | right | below | manual
+geometry = "640x1000+1280+0"    # used when layout = manual
+
+[markings]                      # lane-marking look in the camera view (restart the app after editing)
+edge_width_m = 0.15             # road edge lines
+lane_width_m = 0.15             # lane dividers
+brightness = 0.93               # 0 (black) .. 1 (pure white); raise width/brightness if the model cannot see the lines
+lane_style = "dashed"           # dashed | solid   (lane dividers)
+edge_style = "solid"            # solid | dashed   (road edges)
+dash_m = 3.0                    # dash length
+gap_m = 6.0                     # gap between dashes
+
+[latency]                       # 4-stamp stop-latency log (latency.json in every run folder)
+danger_gap_m = 20.0             # T0: ground-truth gap to the vehicle ahead falls below this (ASSUMED threshold)
+
+[road]
+lanes = 3
+lane_width_m = 3.5
+length_m = 700.0
+shoulder_m = 2.5
+

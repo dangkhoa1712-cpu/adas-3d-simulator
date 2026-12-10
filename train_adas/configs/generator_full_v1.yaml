@@ -1,0 +1,75 @@
+# Cấu hình Dataset tổng hợp quy mô huấn luyện (2,400 mẫu = 300 scenarios độc lập x 8 frames)
+dataset_name: "synth_full"
+version: "1.0"
+output_dir: "datasets/synth_full_v1"
+seed: 20261208
+
+camera:
+  width: 640
+  height: 480
+  base_pos: [0.0, 0.60, 1.22]
+  base_hfov_deg: 66.0
+  base_pitch_deg: -3.2
+  base_yaw_deg: 0.0
+  base_roll_deg: 0.0
+  jitter:
+    x_m: [-0.07, 0.07]
+    z_m: [-0.09, 0.09]
+    hfov_deg: [-4.0, 4.0]
+    pitch_deg: [-2.8, 2.2]
+    yaw_deg: [-2.5, 2.5]
+    roll_deg: [-2.2, 2.2]
+
+generation:
+  num_scenarios: 300               # 300 kịch bản hoàn toàn độc lập
+  frames_per_scenario: 8           # 2,400 mẫu tổng cộng (~160 MB trên ổ D:)
+  step_distance_m: [8.0, 14.0]
+  split_ratios:
+    train: 0.75                    # 225 scenarios = 1,800 ảnh train
+    val: 0.15                      # 45 scenarios  = 360 ảnh val
+    test: 0.10                     # 30 scenarios  = 240 ảnh test holdout
+
+domain_randomization:
+  lanes_choices: [2, 2, 3]
+  lane_width_m: [3.0, 3.8]
+  shoulder_m: [1.0, 2.8]
+  curve_prob: 0.58
+  curve_length_m: [85.0, 190.0]
+  curve_amp_m: [-15.0, 15.0]
+  marking:
+    edge_width_m: [0.11, 0.21]
+    lane_width_m: [0.11, 0.20]
+    brightness: [0.48, 0.97]
+    dash_m: [2.0, 4.2]
+    gap_m: [3.2, 7.2]
+    solid_divider_prob: 0.32
+    dashed_edge_prob: 0.12
+    missing_gap_prob: 0.25
+  ego_pose:
+    mode_weights:
+      centered: 0.42
+      offset: 0.36
+      diagonal: 0.22
+  traffic:
+    empty_road_prob: 0.18
+    max_objects: 5
+    distance_range_m: [5.0, 70.0]
+    class_weights:
+      car: 0.44
+      truck: 0.20
+      cone: 0.20
+      barrier: 0.16
+  environment:
+    asphalt_base: [0.16, 0.44]
+    cast_shadow_prob: 0.48
+    sun_pitch_deg: [-70.0, -20.0]
+    sun_heading_deg: [-130.0, 130.0]
+    sun_intensity: [0.65, 1.30]
+    ambient_intensity: [0.30, 0.72]
+    fog_density: [0.0, 0.0018]
+  sensor_effects:
+    exposure_gamma: [0.75, 1.32]
+    vignette_prob: 0.50
+    motion_blur_prob: 0.28
+    gaussian_noise_prob: 0.40
+    noise_sigma: [2.0, 9.5]
