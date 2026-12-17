@@ -1,0 +1,24 @@
+{
+  "dataset_dir": "datasets\\synth_full_v1",
+  "total_verified_samples": 2400,
+  "splits": {
+    "train": 1800,
+    "val": 360,
+    "test": 240
+  },
+  "scenarios_per_split": {
+    "train": 225,
+    "val": 45,
+    "test": 30
+  },
+  "total_objects": 4674,
+  "empty_road_frames": 487,
+  "box_drivable_safety_violations": 0,
+  "near_duplicate_pairs": 0,
+  "num_errors": 0,
+  "num_warnings": 0,
+  "errors": [],
+  "warnings": [],
+  "visual_samples_dir": "reports\\full_v1_visual_inspection",
+  "passed": true
+}

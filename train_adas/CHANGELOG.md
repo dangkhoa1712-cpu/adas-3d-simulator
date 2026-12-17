@@ -1,6 +1,17 @@
 # CHANGELOG — Nhiệm vụ B (`train_adas`)
 
 ## [Unreleased]
+### Fixed (2026-12-17 — straddling a dashed divider)
+- `deployment/ego_lane.py`: vehicle/obstacle boxes standing on the road are passed in as occluders; road-edge rows that are really a vehicle silhouette are excluded from the edge fit, and a side ≥50% occluded reuses the last trusted edge (≤15 frames). Fixes the ego lane collapsing (IoU 0.35) when a near car hides the road edge while the ego car sits on a divider.
+- Markings vanishing for a frame while following one lane of a multi-lane road now hold that lane (`held`) instead of ballooning to the whole road.
+- Both road edges outside the image (low camera close to the road): link marking segments directly into image-space lines and take the pair around the car (previously returned the full frame).
+- `tests/test_ego_lane.py`: 2 tests updated to the intended unmarked-road behavior (whole road = one lane); 12/12 unit tests pass.
+- Visualization-only: `predict()` output used by the Pi pipeline is unchanged.
+### Added
+- `evaluation/straddle_testcases.py` (+ `datasets/straddle_v1`, `test_results/straddle_test/`): 4 scenarios / 98 frames of driving on and across dashed dividers. All 4 at 100% correct-lane, 1 lane switch each, det TP 138/140.
+### Known issue
+- Real dashcam video `Recording 2026-12-08 122346`: many tall false-positive boxes on trees/houses (389 of 842 `truck` boxes extend above the horizon). Domain gap; needs real-camera fine-tuning. Not filtered because it would change `predict()` output used by the car.
+
 ### Fixed
 - Select the adjacent lane boundaries enclosing the vehicle instead of falling back to the middle third of the road. Fit dashed markings across gaps and preserve the geometric center when boundaries extend outside the image.
 - Smooth lane visualization across video frames, hold missing observations for at most five frames, and reset state for each independent image/video. Overlay reports observed/held/lost; no steering policy or model weights are changed.

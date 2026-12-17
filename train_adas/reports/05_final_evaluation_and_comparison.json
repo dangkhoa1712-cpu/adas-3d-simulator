@@ -1,0 +1,159 @@
+{
+  "holdout_test_metrics": {
+    "B1_pirep_nano_320x240": {
+      "composite_score": 0.9012,
+      "road": {
+        "drivable_iou": 0.9865,
+        "drivable_dice": 0.9932,
+        "drivable_precision": 0.9935,
+        "drivable_recall": 0.9929,
+        "shoulder_iou": 0.9332,
+        "miou": 0.9708
+      },
+      "lane": {
+        "binary_iou": 0.8929,
+        "binary_dice_f1": 0.9434,
+        "binary_precision": 0.9312,
+        "binary_recall": 0.9559,
+        "f1_div_dashed": 0.9145,
+        "f1_div_solid": 0.9395,
+        "f1_edge_solid": 0.9293
+      },
+      "detection": {
+        "map50": 0.786,
+        "map50_95": 0.4236,
+        "precision_at_35": 0.7924,
+        "recall_at_35": 0.8098,
+        "tp": 332,
+        "fp": 87,
+        "fn": 78
+      },
+      "adas_lane_keeping": {
+        "gt_valid_ego_frames": 154,
+        "matched_ego_rate": 0.987,
+        "lane_loss_rate": 0.013,
+        "mean_center_error_norm": 0.0012
+      }
+    },
+    "B1_mobilev3_320x240": {
+      "composite_score": 0.8864,
+      "road": {
+        "drivable_iou": 0.9885,
+        "drivable_dice": 0.9942,
+        "drivable_precision": 0.9946,
+        "drivable_recall": 0.9938,
+        "shoulder_iou": 0.9374,
+        "miou": 0.973
+      },
+      "lane": {
+        "binary_iou": 0.8903,
+        "binary_dice_f1": 0.942,
+        "binary_precision": 0.9283,
+        "binary_recall": 0.9561,
+        "f1_div_dashed": 0.9291,
+        "f1_div_solid": 0.9466,
+        "f1_edge_solid": 0.933
+      },
+      "detection": {
+        "map50": 0.7434,
+        "map50_95": 0.4063,
+        "precision_at_35": 0.7812,
+        "recall_at_35": 0.7927,
+        "tp": 325,
+        "fp": 91,
+        "fn": 85
+      },
+      "adas_lane_keeping": {
+        "gt_valid_ego_frames": 154,
+        "matched_ego_rate": 0.9805,
+        "lane_loss_rate": 0.0195,
+        "mean_center_error_norm": 0.00117
+      }
+    },
+    "B1_pirep_small_320x240": {
+      "composite_score": 0.9252,
+      "road": {
+        "drivable_iou": 0.987,
+        "drivable_dice": 0.9935,
+        "drivable_precision": 0.9939,
+        "drivable_recall": 0.993,
+        "shoulder_iou": 0.934,
+        "miou": 0.9713
+      },
+      "lane": {
+        "binary_iou": 0.8942,
+        "binary_dice_f1": 0.9441,
+        "binary_precision": 0.933,
+        "binary_recall": 0.9555,
+        "f1_div_dashed": 0.9197,
+        "f1_div_solid": 0.9424,
+        "f1_edge_solid": 0.9319
+      },
+      "detection": {
+        "map50": 0.8533,
+        "map50_95": 0.4773,
+        "precision_at_35": 0.8611,
+        "recall_at_35": 0.8317,
+        "tp": 341,
+        "fp": 55,
+        "fn": 69
+      },
+      "adas_lane_keeping": {
+        "gt_valid_ego_frames": 154,
+        "matched_ego_rate": 0.974,
+        "lane_loss_rate": 0.026,
+        "mean_center_error_norm": 0.001
+      }
+    }
+  },
+  "real_ov5647_pi_log_evaluation": {
+    "num_real_ov5647_frames": 35,
+    "models": {
+      "TriLiteNet-Tiny-256": {
+        "total": 35,
+        "clear_candidate": 6,
+        "degraded": 3,
+        "lost": 26,
+        "ego_lane_found": 5,
+        "road_pixel_ratio_mean": 0.0706,
+        "clear_rate": 0.1714,
+        "lost_rate": 0.7429,
+        "ego_lane_rate": 0.1429
+      },
+      "B1_pirep_nano_320x240": {
+        "total": 35,
+        "clear_candidate": 32,
+        "degraded": 1,
+        "lost": 2,
+        "ego_lane_found": 16,
+        "road_pixel_ratio_mean": 0.3459,
+        "clear_rate": 0.9143,
+        "lost_rate": 0.0571,
+        "ego_lane_rate": 0.4571
+      },
+      "B1_mobilev3_320x240": {
+        "total": 35,
+        "clear_candidate": 32,
+        "degraded": 0,
+        "lost": 3,
+        "ego_lane_found": 17,
+        "road_pixel_ratio_mean": 0.3238,
+        "clear_rate": 0.9143,
+        "lost_rate": 0.0857,
+        "ego_lane_rate": 0.4857
+      },
+      "B1_pirep_small_320x240": {
+        "total": 35,
+        "clear_candidate": 33,
+        "degraded": 0,
+        "lost": 2,
+        "ego_lane_found": 18,
+        "road_pixel_ratio_mean": 0.3463,
+        "clear_rate": 0.9429,
+        "lost_rate": 0.0571,
+        "ego_lane_rate": 0.5143
+      }
+    },
+    "visual_comparisons_dir": "D:\\DO_AN_MH\\da2\\train_adas\\reports\\real_ov5647_comparisons"
+  }
+}

@@ -1,0 +1,297 @@
+{
+  "note": "Measured on Windows 11 Laptop CPU (ORT Sequential) under identical conditions against real TriLiteNet-Tiny-256 & YOLOP-320 ONNX.",
+  "candidates": [
+    {
+      "name": "TriLiteNet-Tiny-256 (Baseline Archive)",
+      "params": 151360,
+      "file_size_mb": 1.278,
+      "op_counts": {
+        "Conv": 78,
+        "PRelu": 27,
+        "Add": 23,
+        "Reshape": 22,
+        "Constant": 14,
+        "Concat": 13,
+        "Mul": 13,
+        "Transpose": 9,
+        "Slice": 6,
+        "ScatterND": 6,
+        "ConvTranspose": 6,
+        "BatchNormalization": 4,
+        "Sigmoid": 4,
+        "MatMul": 4,
+        "AveragePool": 3,
+        "MaxPool": 3,
+        "Sub": 3,
+        "Pow": 3,
+        "Gemm": 3,
+        "Resize": 2,
+        "Softmax": 2,
+        "Unsqueeze": 1,
+        "Tile": 1
+      },
+      "bench_4t": {
+        "threads": 4,
+        "input_hw": [
+          256,
+          256
+        ],
+        "preprocess_ms": 3.463,
+        "inference_ms": 8.465,
+        "postprocess_ms": 2.337,
+        "e2e_median_ms": 14.298,
+        "e2e_fps": 69.9,
+        "infer_only_fps": 118.1
+      },
+      "bench_1t": {
+        "threads": 1,
+        "input_hw": [
+          256,
+          256
+        ],
+        "preprocess_ms": 3.413,
+        "inference_ms": 16.248,
+        "postprocess_ms": 2.36,
+        "e2e_median_ms": 22.163,
+        "e2e_fps": 45.1,
+        "infer_only_fps": 61.5
+      }
+    },
+    {
+      "name": "YOLOP-320 (Reference)",
+      "file_size_mb": 30.343,
+      "bench_4t": {
+        "threads": 4,
+        "input_hw": [
+          320,
+          320
+        ],
+        "preprocess_ms": 4.493,
+        "inference_ms": 69.399,
+        "postprocess_ms": 3.459,
+        "e2e_median_ms": 77.237,
+        "e2e_fps": 12.9,
+        "infer_only_fps": 14.4
+      }
+    },
+    {
+      "name": "pirep_nano_256x192",
+      "arch": "pirep_nano",
+      "train_params": 275384,
+      "deploy_fused_params": 250376,
+      "macs_millions": 187.52,
+      "gflops": 0.375,
+      "total_activation_mb": 38.58,
+      "peak_single_tensor_mb": 1.125,
+      "file_size_mb": 0.97,
+      "reparam_parity_diff": 2.2351741790771484e-08,
+      "ort_parity_diff": 1.4901161193847656e-07,
+      "op_counts": {
+        "Conv": 33,
+        "Relu": 29,
+        "Identity": 21,
+        "Constant": 20,
+        "Concat": 7,
+        "Shape": 5,
+        "Slice": 5,
+        "Resize": 5,
+        "ArgMax": 2,
+        "Cast": 2,
+        "Add": 1,
+        "Sigmoid": 1,
+        "MaxPool": 1
+      },
+      "bench_4t": {
+        "threads": 4,
+        "input_hw": [
+          192,
+          256
+        ],
+        "preprocess_ms": 2.741,
+        "inference_ms": 4.17,
+        "postprocess_ms": 0.3,
+        "e2e_median_ms": 7.179,
+        "e2e_fps": 139.3,
+        "infer_only_fps": 239.8
+      },
+      "bench_1t": {
+        "threads": 1,
+        "input_hw": [
+          192,
+          256
+        ],
+        "preprocess_ms": 2.674,
+        "inference_ms": 12.034,
+        "postprocess_ms": 0.338,
+        "e2e_median_ms": 14.998,
+        "e2e_fps": 66.7,
+        "infer_only_fps": 83.1
+      }
+    },
+    {
+      "name": "pirep_nano_320x240",
+      "arch": "pirep_nano",
+      "train_params": 275384,
+      "deploy_fused_params": 250376,
+      "macs_millions": 293.0,
+      "gflops": 0.586,
+      "total_activation_mb": 60.28,
+      "peak_single_tensor_mb": 1.758,
+      "file_size_mb": 0.97,
+      "reparam_parity_diff": 1.4901161193847656e-08,
+      "ort_parity_diff": 1.4156103134155273e-07,
+      "op_counts": {
+        "Conv": 33,
+        "Relu": 29,
+        "Identity": 21,
+        "Constant": 20,
+        "Concat": 7,
+        "Shape": 5,
+        "Slice": 5,
+        "Resize": 5,
+        "ArgMax": 2,
+        "Cast": 2,
+        "Add": 1,
+        "Sigmoid": 1,
+        "MaxPool": 1
+      },
+      "bench_4t": {
+        "threads": 4,
+        "input_hw": [
+          240,
+          320
+        ],
+        "preprocess_ms": 2.178,
+        "inference_ms": 5.881,
+        "postprocess_ms": 0.378,
+        "e2e_median_ms": 8.271,
+        "e2e_fps": 120.9,
+        "infer_only_fps": 170.0
+      },
+      "bench_1t": {
+        "threads": 1,
+        "input_hw": [
+          240,
+          320
+        ],
+        "preprocess_ms": 1.919,
+        "inference_ms": 14.618,
+        "postprocess_ms": 0.36,
+        "e2e_median_ms": 16.583,
+        "e2e_fps": 60.3,
+        "infer_only_fps": 68.4
+      }
+    },
+    {
+      "name": "pirep_small_320x240",
+      "arch": "pirep_small",
+      "train_params": 463088,
+      "deploy_fused_params": 421480,
+      "macs_millions": 508.47,
+      "gflops": 1.017,
+      "total_activation_mb": 80.71,
+      "peak_single_tensor_mb": 2.344,
+      "file_size_mb": 1.62,
+      "reparam_parity_diff": 2.9802322387695312e-08,
+      "ort_parity_diff": 1.6391277313232422e-07,
+      "op_counts": {
+        "Conv": 33,
+        "Relu": 29,
+        "Identity": 21,
+        "Constant": 20,
+        "Concat": 7,
+        "Shape": 5,
+        "Slice": 5,
+        "Resize": 5,
+        "ArgMax": 2,
+        "Cast": 2,
+        "Add": 1,
+        "Sigmoid": 1,
+        "MaxPool": 1
+      },
+      "bench_4t": {
+        "threads": 4,
+        "input_hw": [
+          240,
+          320
+        ],
+        "preprocess_ms": 1.285,
+        "inference_ms": 6.107,
+        "postprocess_ms": 0.293,
+        "e2e_median_ms": 7.749,
+        "e2e_fps": 129.0,
+        "infer_only_fps": 163.7
+      },
+      "bench_1t": {
+        "threads": 1,
+        "input_hw": [
+          240,
+          320
+        ],
+        "preprocess_ms": 1.251,
+        "inference_ms": 14.137,
+        "postprocess_ms": 0.309,
+        "e2e_median_ms": 15.678,
+        "e2e_fps": 63.8,
+        "infer_only_fps": 70.7
+      }
+    },
+    {
+      "name": "mobilev3_small_320x240",
+      "arch": "mobilev3_small",
+      "train_params": 219432,
+      "deploy_fused_params": 219432,
+      "macs_millions": 137.69,
+      "gflops": 0.275,
+      "total_activation_mb": 86.46,
+      "peak_single_tensor_mb": 2.344,
+      "file_size_mb": 0.852,
+      "reparam_parity_diff": 0.0,
+      "ort_parity_diff": 1.7136335372924805e-07,
+      "op_counts": {
+        "Conv": 57,
+        "Identity": 40,
+        "Relu": 28,
+        "Constant": 20,
+        "HardSigmoid": 17,
+        "Mul": 17,
+        "Concat": 7,
+        "GlobalAveragePool": 6,
+        "Add": 5,
+        "Shape": 5,
+        "Slice": 5,
+        "Resize": 5,
+        "ArgMax": 2,
+        "Cast": 2,
+        "Sigmoid": 1,
+        "MaxPool": 1
+      },
+      "bench_4t": {
+        "threads": 4,
+        "input_hw": [
+          240,
+          320
+        ],
+        "preprocess_ms": 1.593,
+        "inference_ms": 4.085,
+        "postprocess_ms": 0.315,
+        "e2e_median_ms": 6.174,
+        "e2e_fps": 162.0,
+        "infer_only_fps": 244.8
+      },
+      "bench_1t": {
+        "threads": 1,
+        "input_hw": [
+          240,
+          320
+        ],
+        "preprocess_ms": 2.276,
+        "inference_ms": 11.43,
+        "postprocess_ms": 0.364,
+        "e2e_median_ms": 14.16,
+        "e2e_fps": 70.6,
+        "infer_only_fps": 87.5
+      }
+    }
+  ]
+}

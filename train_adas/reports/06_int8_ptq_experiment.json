@@ -1,0 +1,14 @@
+{
+  "fp32_model": "checkpoints\\B1_pirep_nano_320x240\\B1_pirep_nano_320x240_best.onnx",
+  "int8_model": "checkpoints\\B1_pirep_nano_320x240\\B1_pirep_nano_320x240_int8_qdq.onnx",
+  "fp32_size_mb": 0.973,
+  "int8_size_mb": 0.315,
+  "fp32_infer_median_ms": 5.94,
+  "int8_infer_median_ms": 5.961,
+  "fp32_e2e_fps": 112.29,
+  "int8_e2e_fps": 120.17,
+  "road_pixel_agreement": 0.996,
+  "lane_fg_iou_agreement": 0.9397,
+  "heatmap_max_abs_diff_mean": 0.0658,
+  "recommendation": "KEEP_FP32 (FP32 is already <1MB, preserves 100% thin-lane accuracy, and avoids QDQ overhead)"
+}

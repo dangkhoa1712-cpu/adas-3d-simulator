@@ -1,0 +1,46 @@
+{
+  "A": {
+    "sha256": "0b2d99cde2da0a1aa5f06254a6cf65e0e8bdab351fa21dcea30f1adc01c45b38",
+    "images": 240,
+    "road_iou": 0.7872005703777561,
+    "lane_f1": 0.6162333768039377,
+    "vehicle_precision": 0.896551724137931,
+    "vehicle_recall": 0.348993288590604,
+    "median_ms": 11.62809999914316,
+    "pi_frames": 33,
+    "ego_valid": 12
+  },
+  "B1_pirep_small_320x240": {
+    "sha256": "4f57d93d13fd0e52ca7a501ded3fcdf34c87c40b9334b92cede2a2132e1dc75c",
+    "images": 240,
+    "road_iou": 0.9862174453781513,
+    "lane_f1": 0.9122079598277757,
+    "vehicle_precision": 0.9481481481481482,
+    "vehicle_recall": 0.8590604026845637,
+    "median_ms": 10.18849999854865,
+    "pi_frames": 33,
+    "ego_valid": 19
+  },
+  "B1_pirep_small_320x240_v2": {
+    "sha256": "7689b90af0b328fc9b7903a93d141a808e6c35927af97dd0b37546c7a149c78a",
+    "images": 240,
+    "road_iou": 0.987336206354265,
+    "lane_f1": 0.8945683175266896,
+    "vehicle_precision": 0.9592592592592593,
+    "vehicle_recall": 0.8691275167785235,
+    "median_ms": 9.108199999900535,
+    "pi_frames": 33,
+    "ego_valid": 21
+  },
+  "B1_pirep_nano_320x240": {
+    "sha256": "948e0662726d355f0929fd2056af7d34dd8acbe801a6d3b64c7b39fa40fbe657",
+    "images": 240,
+    "road_iou": 0.9857783005388179,
+    "lane_f1": 0.9127578697112037,
+    "vehicle_precision": 0.927007299270073,
+    "vehicle_recall": 0.8523489932885906,
+    "median_ms": 9.365100000650273,
+    "pi_frames": 33,
+    "ego_valid": 16
+  }
+}

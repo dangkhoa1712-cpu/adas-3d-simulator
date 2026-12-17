@@ -26,6 +26,105 @@ IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 DET_CLASS_NAMES = {0: "car", 1: "truck", 2: "cone", 3: "barrier"}
 
 
+def _stabilize_lane_multiclass_small(lane_s: np.ndarray, road_s: np.ndarray, rgb_s: np.ndarray | None = None) -> np.ndarray:
+    """Clean intra-line class flicker and OV5647 asphalt-grain speckles at model resolution (240x320, <0.25ms):
+    - Drops low-contrast gray asphalt texture blotches that lack local brightness contrast over surrounding road.
+    - Prevents truncated border segments of solid road edges (3) from flipping to dashed edge (4, purple).
+    - Unifies each divider stroke and prevents tiny distant horizon dashes from flickering to solid (2, orange).
+    """
+    out = lane_s.copy()
+    hs, ws = out.shape
+
+    diff = None
+    if rgb_s is not None and rgb_s.shape[:2] == (hs, ws):
+        gray = rgb_s.max(axis=2).astype(np.float32)
+        diff = gray - cv2.blur(gray, (17, 17))
+
+        # 0. Remove camera-on-LCD moire speckles below the horizon.
+        # Measured on Pi OV5647 frames: spurious blobs are never white (min-RGB < 150),
+        # carry colour moire (saturation >= 18) or weak local contrast, and are short.
+        # Real painted markings are white/bright; tiny far dashes near the horizon are kept.
+        road_rows = np.flatnonzero((road_s == 1).sum(axis=1) >= 6)
+        y_top = int(road_rows[0]) if len(road_rows) else int(0.45 * hs)
+        fg = (out > 0).astype(np.uint8)
+        if np.any(fg):
+            mn = rgb_s.min(axis=2)
+            sat = cv2.cvtColor(rgb_s, cv2.COLOR_RGB2HSV)[..., 1]
+            n_c, lab_c, st_c, cen_c = cv2.connectedComponentsWithStats(fg, connectivity=8)
+            for ci in range(1, n_c):
+                area = int(st_c[ci, cv2.CC_STAT_AREA])
+                if area >= 120 or (cen_c[ci][1] - y_top) < 0.08 * hs:
+                    continue
+                bw_c = int(st_c[ci, cv2.CC_STAT_WIDTH])
+                bh_c = int(st_c[ci, cv2.CC_STAT_HEIGHT])
+                if max(bw_c, bh_c) > 6 * max(1, min(bw_c, bh_c)):
+                    continue  # elongated stroke: keep
+                m = lab_c == ci
+                white = float((mn[m] >= 150).mean())
+                if white >= 0.15:
+                    continue
+                if float(sat[m].mean()) >= 18.0 or float(np.percentile(diff[m], 70)) < 35.0:
+                    out[m] = 0
+
+    # 1. Road Edges {3: edge_solid, 4: edge_dashed}
+    edge_bin = ((out == 3) | (out == 4)).astype(np.uint8)
+    if np.any(edge_bin):
+        # Determine dominant edge class on left vs right side of road
+        road_xs = np.flatnonzero((road_s == 1).any(axis=0))
+        mid_x = int(0.5 * (road_xs[0] + road_xs[-1])) if len(road_xs) >= 4 else (ws // 2)
+
+        k_close = np.ones((3, 3), dtype=np.uint8)
+        bridged = cv2.morphologyEx(edge_bin, cv2.MORPH_CLOSE, k_close)
+        n_comp, labels, stats, centroids = cv2.connectedComponentsWithStats(bridged, connectivity=8)
+
+        # Side-level majority fallback for short border-clipped fragments
+        side_maj = {}
+        for side_id, col_mask in ((0, np.arange(ws)[None, :] < mid_x), (1, np.arange(ws)[None, :] >= mid_x)):
+            n3 = int(np.count_nonzero((out == 3) & col_mask))
+            n4 = int(np.count_nonzero((out == 4) & col_mask))
+            side_maj[side_id] = 3 if n3 >= n4 else 4
+
+        for cid in range(1, n_comp):
+            comp_mask = (labels == cid) & (edge_bin > 0)
+            if not np.any(comp_mask):
+                continue
+            c3 = int(np.count_nonzero(out[comp_mask] == 3))
+            c4 = int(np.count_nonzero(out[comp_mask] == 4))
+            x0, w0 = int(stats[cid, cv2.CC_STAT_LEFT]), int(stats[cid, cv2.CC_STAT_WIDTH])
+            touches_border = (x0 <= 10) or (x0 + w0 >= ws - 10)
+            side_id = 0 if centroids[cid][0] < mid_x else 1
+            if (touches_border or (c3 + c4) < 36) and side_maj[side_id] == 3:
+                out[comp_mask] = 3
+            else:
+                out[comp_mask] = 3 if c3 >= c4 else 4
+
+    # 2. Lane Dividers {1: div_dashed, 2: div_solid}
+    div_bin = ((out == 1) | (out == 2)).astype(np.uint8)
+    if np.any(div_bin):
+        tot1 = int(np.count_nonzero(out == 1))
+        tot2 = int(np.count_nonzero(out == 2))
+        has_dashed_context = tot1 >= max(8, int(0.25 * (tot1 + tot2)))
+        n_comp, labels, stats, _ = cv2.connectedComponentsWithStats(div_bin, connectivity=8)
+        for cid in range(1, n_comp):
+            comp_mask = labels == cid
+            area = int(stats[cid, cv2.CC_STAT_AREA])
+            bh = int(stats[cid, cv2.CC_STAT_HEIGHT])
+            # Reject mottled gray asphalt speckles on real camera frames (real lane markings have positive local contrast)
+            if diff is not None and area < 90:
+                if float(np.percentile(diff[comp_mask], 85)) < 10.5:
+                    out[comp_mask] = 0
+                    continue
+            c1 = int(np.count_nonzero(out[comp_mask] == 1))
+            c2 = int(np.count_nonzero(out[comp_mask] == 2))
+            # A tiny isolated distant speck (height <= 7px, area <= 18px at 320x240) cannot be a continuous solid line
+            if has_dashed_context and area <= 18 and bh <= 7:
+                out[comp_mask] = 1
+            else:
+                out[comp_mask] = 1 if c1 >= c2 else 2
+
+    return out
+
+
 class PiADASModelAdapter:
     """Drop-in replacement for `ExperimentModel` on Raspberry Pi 4 (ONNX Runtime CPU)."""
 
@@ -60,6 +159,7 @@ class PiADASModelAdapter:
         self.lane_tracker = EgoLaneTracker()
         self.last_ego_lane_bounds = np.empty((0, 3), dtype=np.float32)
         self.last_ego_lane_status = "lost"
+        self.last_ego_offset_pct: float | None = None
 
     def _decode_boxes(
         self,
@@ -154,8 +254,10 @@ class PiADASModelAdapter:
         road_id, lane_id, hm_prob, hm_max, reg = self.session.run(self.out_names, {self.input_name: tensor})
         t2 = time.perf_counter()
 
-        road_mc = cv2.resize(road_id[0], (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
-        lane_mc = cv2.resize(lane_id[0], (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
+        road_s = road_id[0]
+        lane_s = _stabilize_lane_multiclass_small(lane_id[0], road_s, rgb_s=resized)
+        road_mc = cv2.resize(road_s, (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
+        lane_mc = cv2.resize(lane_s, (orig_w, orig_h), interpolation=cv2.INTER_NEAREST)
 
         # Suppress spurious lane pixels along 1..4px screen-recording window frames (where adjacent road_mc == 0)
         bp = max(3, int(round(0.005 * min(orig_h, orig_w))))
@@ -179,15 +281,45 @@ class PiADASModelAdapter:
         road_bin = (road_mc == 1).astype(np.uint8)
         lane_bin = (lane_mc >= 1).astype(np.uint8)
         boxes = self._decode_boxes(hm_prob, hm_max, reg, confidence=confidence, orig_w=orig_w, orig_h=orig_h)
-        # Filter low-confidence off-road roadside guardrail ghosts that have no drivable road near their base
+        # Physical consistency verification (<0.2ms at 320x240):
+        # 1) Filter off-road roadside guardrail ghosts with no drivable road near base
+        # 2) Filter OV5647 camera-on-LCD mottled gray asphalt patches & vanishing-point pine-tree cone/barrier ghosts
         if len(boxes) > 0:
+            r_rows_s = np.flatnonzero((road_s == 1).sum(axis=1) >= 6)
+            y_top_s = int(r_rows_s[0]) if len(r_rows_s) else int(0.45 * self.in_h)
+            hsv_s = cv2.cvtColor(resized, cv2.COLOR_RGB2HSV)
+            gray_s = cv2.cvtColor(resized, cv2.COLOR_RGB2GRAY).astype(np.float32)
+            grad_s = np.hypot(
+                cv2.Sobel(gray_s, cv2.CV_32F, 1, 0, ksize=3),
+                cv2.Sobel(gray_s, cv2.CV_32F, 0, 1, ksize=3),
+            )
             keep_onroad = []
             for bi, (bx1, by1, bx2, by2, bsc, bcid) in enumerate(boxes):
+                cid_i = int(bcid)
+                bw_b = max(4.0, bx2 - bx1)
+                bh_b = max(4.0, by2 - by1)
+
+                # Small-scale coords in 320x240
+                sx1 = max(0, int(bx1 * self.in_w / orig_w))
+                sy1 = max(0, int(by1 * self.in_h / orig_h))
+                sx2 = min(self.in_w, max(sx1 + 2, int(round(bx2 * self.in_w / orig_w))))
+                sy2 = min(self.in_h, max(sy1 + 2, int(round(by2 * self.in_h / orig_h))))
+
+                # Verify cone/barrier (classes 2, 3) against desaturated asphalt blotches, white lane dashes & horizon trees
+                if cid_i in (2, 3) and bsc < 0.72:
+                    sat85 = float(np.percentile(hsv_s[sy1:sy2, sx1:sx2, 1], 85))
+                    grad85 = float(np.percentile(grad_s[sy1:sy2, sx1:sx2], 85))
+                    # Real cones/barriers have vivid paint saturation (sat85 >= 95) or sharp 3D structural edges;
+                    # desaturated gray asphalt blotches, white dashes & dark vanishing-point pine trees have sat85 < 92
+                    if sat85 < 92.0:
+                        if (sy2 - y_top_s) <= 9 and (sy2 - sy1) <= 10:
+                            continue  # Vanishing-point pine tree
+                        if grad85 < 290.0 or float((lane_s[sy1:sy2, sx1:sx2] > 0).mean()) > 0.15:
+                            continue  # Mottled gray asphalt grain or painted white lane dash
+
                 if bsc >= 0.56:
                     keep_onroad.append(bi)
                     continue
-                bw_b = max(4.0, bx2 - bx1)
-                bh_b = max(4.0, by2 - by1)
                 rx1 = max(0, int(round(bx1 - 0.30 * bw_b)))
                 rx2 = min(orig_w, int(round(bx2 + 0.30 * bw_b)) + 1)
                 ry1 = max(0, int(round(by1 + 0.50 * bh_b)))
@@ -218,9 +350,16 @@ class PiADASModelAdapter:
         if self.last_lane_multiclass is not None and self.last_lane_multiclass.shape == road_bin.shape:
             lane_mc = self.last_lane_multiclass
             src_lane = (lane_mc > 0).astype(np.uint8)
-        bounds = self.lane_tracker.update(road_bin, src_lane, lane_multiclass=lane_mc)
+        bounds = self.lane_tracker.update(road_bin, src_lane, lane_multiclass=lane_mc, occluder_boxes=boxes)
         self.last_ego_lane_bounds = bounds
         self.last_ego_lane_status = self.lane_tracker.status
+        if len(bounds) > 0:
+            anc_i = int(np.argmin(np.abs(bounds[:, 0] - 0.86 * h)))
+            cx_anc = 0.5 * (float(bounds[anc_i, 1]) + float(bounds[anc_i, 2]))
+            w_anc = max(1.0, float(bounds[anc_i, 2] - bounds[anc_i, 1]))
+            self.last_ego_offset_pct = ((0.5 * w - cx_anc) / w_anc) * 100.0
+        else:
+            self.last_ego_offset_pct = None
         ego_mask = np.zeros((h, w), dtype=np.uint8)
         side_mask = road_bin.copy()
         ego_centers = []
@@ -273,11 +412,12 @@ class PiADASModelAdapter:
                 cv2.LINE_AA,
             )
 
-        # Compact legend
+        # Compact legend with quantitative lane-center offset
+        off_str = f" (offset {self.last_ego_offset_pct:+.1f}%)" if self.last_ego_offset_pct is not None else ""
         cv2.rectangle(vis, (0, 0), (w, 24), (20, 20, 20), -1)
         cv2.putText(
             vis,
-            f"Lane: {self.last_ego_lane_status} | Ego: Green | Adjacent: Teal | Center: White",
+            f"Lane: {self.last_ego_lane_status}{off_str} | Ego: Green | Adjacent: Teal | Center: White",
             (8, 17),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.44,

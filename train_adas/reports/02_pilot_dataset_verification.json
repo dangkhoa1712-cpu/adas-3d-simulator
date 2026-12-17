@@ -1,0 +1,24 @@
+{
+  "dataset_dir": "datasets\\synth_pilot_v1",
+  "total_verified_samples": 200,
+  "splits": {
+    "train": 150,
+    "val": 30,
+    "test": 20
+  },
+  "scenarios_per_split": {
+    "train": 30,
+    "val": 6,
+    "test": 4
+  },
+  "total_objects": 415,
+  "empty_road_frames": 32,
+  "box_drivable_safety_violations": 0,
+  "near_duplicate_pairs": 0,
+  "num_errors": 0,
+  "num_warnings": 0,
+  "errors": [],
+  "warnings": [],
+  "visual_samples_dir": "reports\\pilot_visual_inspection",
+  "passed": true
+}

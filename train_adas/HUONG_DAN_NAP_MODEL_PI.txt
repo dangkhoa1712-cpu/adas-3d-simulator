@@ -1,0 +1,122 @@
+﻿HƯỚNG DẪN NẠP MODEL TỰ TRAIN LÊN RASPBERRY PI 4
+13/12/2026  |  PiRepADAS Small B1 FP32 320×240  |  Pi Phuongberry
+
+Gói CHEP_MODEL.cmd ngày 08/12 chứa B1 Small bản đầu (SHA-256 bắt đầu
+4f57d93d13fd). B1 Small V2 có mã 7689b90af0b3. Nếu muốn thử V2, xem
+bước 4. Cả hai cách đều giữ nguyên model A và cấu hình dịch vụ adas-pi.
+Nạp ở đây gồm chép file và chạy suy luận thử. Dịch vụ fix8v vẫn dùng A.
+
+1. TRÊN LAPTOP WINDOWS
+
+Kết nối laptop và Pi cùng mạng. Mở thư mục sau trong File Explorer.
+
+D:\DO_AN_MH\da2\ADAS_XE\CAP_NHAT\2026-12-08_model_B1
+
+Nhấp đúp CHEP_MODEL.cmd ngay trong thư mục này. Giữ upload.ps1, file
+tar.gz và ARCHIVE_SHA256.txt cùng thư mục. Khi được hỏi, nhập
+
+phuong@172.16.2.167
+
+Đây là IP lần kết nối trước. Nếu IP thay đổi, chạy hostname -I trên Pi
+và dùng địa chỉ hiện tại. Nhập mật khẩu Pi khi được hỏi, có thể hai lần.
+Khi gõ mật khẩu, màn hình không hiện ký tự. Nhấn Enter.
+
+2. XÁC NHẬN NẠP THÀNH CÔNG
+
+Cửa sổ phải báo SHA256 OK, MODEL OK, VERIFIED và READY.
+Sao chép đường dẫn sau READY. Mỗi lần nạp có thư mục mới.
+Ví dụ /home/phuong/adas_models/B1_20261208_Ab12Cd
+Nếu chỉ có MODEL DIRECTORY mà chưa có READY, xem bước 6.
+
+3. TRÊN TERMINAL CỦA PI QUA VNC
+
+Chạy từng dòng. Thay Ab12Cd bằng đuôi thực tế từ bước 2.
+Giữ cửa sổ terminal này để dùng tiếp biến PY.
+
+cd /home/phuong/adas_models/B1_20261208_Ab12Cd
+PY=/home/phuong/Khoa_da2/yolop_pi/.venv/bin/python
+bash KIEM_TRA.sh
+"$PY" monitor.py --image sample.jpg --out preview.jpg
+xdg-open preview.jpg
+
+Muốn đo tốc độ model trên Pi, chạy
+
+"$PY" pi4_hardware_benchmark.py --model model.onnx --runs 150 --out benchmark_pi.json
+
+Kết quả nằm trong benchmark_pi.json. Đây là tốc độ thử trên ảnh tạo sẵn,
+chưa bao gồm camera, vẽ làn và điều khiển.
+
+4. TÙY CHỌN THỬ B1 SMALL V2 RIÊNG
+
+Bỏ qua bước này nếu chỉ cần B1 bản đầu. Trên Pi, đang ở thư mục bước 3,
+tạo bản sao mới. Chạy từng dòng và dừng nếu có lỗi.
+
+V2=$(mktemp -d "$HOME/adas_models/B1_v2_XXXXXX")
+cp pi_adas_adapter.py ego_lane.py load_model.py monitor.py sample.jpg pi4_hardware_benchmark.py "$V2/"
+echo "$V2"
+
+Trên PowerShell Windows, thay DUONG_DAN_V2 bằng đường dẫn vừa in,
+kể cả dấu / đầu tiên. Điều chỉnh IP nếu cần.
+
+scp "D:\DO_AN_MH\da2\train_adas\checkpoints\B1_pirep_small_320x240_v2\B1_pirep_small_320x240_v2_best.onnx" phuong@172.16.2.167:DUONG_DAN_V2/model.onnx
+
+Trở lại đúng terminal Pi vừa tạo biến V2 rồi chạy
+
+cd "$V2"
+echo '7689b90af0b328fc9b7903a93d141a808e6c35927af97dd0b37546c7a149c78a  model.onnx' | sha256sum -c -
+
+Chỉ tiếp tục khi có model.onnx OK. Chạy thử V2 bằng
+
+"$PY" monitor.py --image sample.jpg --out preview_v2.jpg
+xdg-open preview_v2.jpg
+
+KIEM_TRA.sh của B1 chỉ dùng trong thư mục B1 gốc. Bản V2 dùng phép kiểm
+hash riêng ở trên. Bước 5 chạy model nằm ở thư mục hiện tại.
+
+5. XEM CAMERA TRÊN PI (TÙY CHỌN)
+
+Để xe đứng yên, tắt truyền động. Chạy trong terminal desktop Pi.
+Ghi lại kết quả active hoặc inactive trước khi dừng dịch vụ.
+
+systemctl is-active adas-pi
+
+Nếu đang active, dừng tạm để nhả camera bằng
+
+sudo systemctl stop adas-pi
+
+Đóng ứng dụng khác đang dùng camera. Xác nhận model rồi mở xem 60 giây.
+
+pwd
+sha256sum model.onnx
+"$PY" monitor.py --camera-bundle /home/phuong/Khoa_da2/ADAS_Pi_Experiments --seconds 60
+
+Nhấn Q hoặc Esc để thoát. Preview dùng toàn khung hình, còn fix8v dùng
+vùng cắt camera. Đường tâm hiển thị có thể khác quyết định của fix8v.
+Nếu dịch vụ ban đầu active và muốn dùng lại A, sau khi đóng preview chạy
+
+sudo systemctl start adas-pi
+systemctl is-active adas-pi
+
+Nếu trước đó dịch vụ đã tắt thì cứ để tắt. Không cần dùng disable.
+Lệnh start vẫn chạy A. Các lệnh adas-model A/B chưa được cài.
+Không chép đè file TriLiteNet bằng B1 vì hai model khác định dạng đầu ra.
+
+6. NẾU GẶP LỖI
+
+- Permission denied. Kiểm tra tài khoản phuong, mật khẩu và IP.
+- Host key verification failed. Đối chiếu khóa SSH của đúng Pi trước khi kết nối lại.
+- Không thấy READY. Nếu đã có MODEL DIRECTORY, vào đường dẫn đó trên Pi
+  rồi chạy bash KIEM_TRA.sh để đọc lỗi. Nếu venv khác, chạy
+  PYTHON_BIN=/duong/dan/venv/bin/python bash KIEM_TRA.sh
+- Thiếu thư viện. Kiểm tra venv có numpy, cv2 và onnxruntime.
+- Camera busy. Đóng chương trình đang chiếm camera rồi thử lại.
+- Không có vision_core.py. Kiểm tra đường dẫn bằng
+  find /home/phuong/Khoa_da2 -name vision_core.py
+  Dùng thư mục chứa file của bản vận hành cho --camera-bundle.
+
+GIỚI HẠN KIỂM THỬ
+
+Trên 5 ảnh Pi, fix8v xác định được tâm làn ở 3 ảnh với A và 2 ảnh
+với mỗi bản B1. Hai bản B1 còn báo nhiều cọc và rào đáng nghi. Đây là
+mẫu nhỏ, chưa có nhãn chuẩn. Nên dùng chế độ xem thử trước khi quyết định
+tích hợp. Hướng dẫn này chưa được chạy trên Pi thật.

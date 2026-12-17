@@ -28,8 +28,8 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 
 
-def _transcode_to_vscode_h264(raw_mp4: Path, final_mp4: Path) -> bool:
-    """Transcode OpenCV mp4v output to H.264 (yuv420p) so VS Code & browsers play it natively."""
+def _transcode_to_vscode_h264(raw_mp4: Path, final_mp4: Path, audio_src: Path | None = None) -> bool:
+    """Transcode OpenCV mp4v output to H.264 (yuv420p) and preserve original audio track when present."""
     candidates = [
         shutil.which("ffmpeg"),
         str(Path(sys.executable).resolve().parent / "ffmpeg.exe"),
@@ -38,27 +38,22 @@ def _transcode_to_vscode_h264(raw_mp4: Path, final_mp4: Path) -> bool:
     ffmpeg_bin = next((c for c in candidates if c and Path(c).exists()), None)
     if not ffmpeg_bin:
         return False
-    cmd = [
-        ffmpeg_bin,
-        "-y",
-        "-loglevel",
-        "error",
-        "-i",
-        str(raw_mp4),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-crf",
-        "22",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        str(final_mp4),
-    ]
-    res = subprocess.run(cmd, capture_output=True)
-    return res.returncode == 0 and final_mp4.exists()
+    def _run_ff(audio_args: list[str]) -> bool:
+        cmd = [ffmpeg_bin, "-y", "-loglevel", "error", "-i", str(raw_mp4)]
+        if audio_args:
+            cmd += ["-i", str(audio_src), "-map", "0:v:0", "-map", "1:a?"]
+        cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "22", "-pix_fmt", "yuv420p"]
+        cmd += audio_args
+        cmd += ["-movflags", "+faststart", str(final_mp4)]
+        r = subprocess.run(cmd, capture_output=True)
+        return r.returncode == 0 and final_mp4.exists()
+
+    if audio_src is not None and audio_src.exists():
+        if _run_ff(["-c:a", "copy", "-shortest"]):
+            return True
+        if _run_ff(["-c:a", "aac", "-strict", "-2", "-b:a", "128k", "-shortest"]):
+            return True
+    return _run_ff([])
 
 
 def run_on_video(adapter: PiADASModelAdapter, vid_path: Path, out_path: Path, conf: float):
@@ -94,9 +89,9 @@ def run_on_video(adapter: PiADASModelAdapter, vid_path: Path, out_path: Path, co
         if writer is not None:
             writer.release()
     if n:
-        if _transcode_to_vscode_h264(tmp_raw, out_path):
+        if _transcode_to_vscode_h264(tmp_raw, out_path, audio_src=vid_path):
             tmp_raw.unlink(missing_ok=True)
-            codec_tag = "H.264 (mo truc tiep trong VS Code)"
+            codec_tag = "H.264 + Audio (mo truc tiep trong VS Code)"
         else:
             if out_path.exists():
                 out_path.unlink()

@@ -31,10 +31,13 @@ class TestEgoLane(unittest.TestCase):
         self.assertGreater(bounds[0, 1:].mean(), bounds[-1, 1:].mean())
 
     def test_missing_markings_do_not_invent_middle_lane(self):
+        # Unmarked road: the whole drivable road is one lane (road edges), never a guessed middle third.
         road, lane = scene(())
         tracker = EgoLaneTracker()
-        self.assertEqual(len(tracker.update(road, lane)), 0)
-        self.assertEqual(tracker.status, 'lost')
+        bounds = tracker.update(road, lane)
+        self.assertEqual(tracker.status, 'observed')
+        self.assertAlmostEqual(bounds[-1, 1], 20, delta=4)
+        self.assertAlmostEqual(bounds[-1, 2], 620, delta=4)
 
     def test_dropout_is_bounded(self):
         tracker = EgoLaneTracker(max_missing=2)
@@ -57,7 +60,11 @@ class TestEgoLane(unittest.TestCase):
         tracker.update(road, lane)
         self.assertEqual(len(tracker.update(road * 0, lane * 0)), 0)
         tracker.update(road, lane)
-        self.assertEqual(len(tracker.update(np.ones((120, 320), np.uint8), np.zeros((120, 320), np.uint8))), 0)
+        # New resolution: no stale 640-px geometry may leak into the 320-px frame.
+        bounds = tracker.update(np.ones((120, 320), np.uint8), np.zeros((120, 320), np.uint8))
+        if len(bounds):
+            self.assertLessEqual(float(bounds[:, 2].max()), 320)
+            self.assertLessEqual(float(bounds[:, 0].max()), 120)
 
     def test_dashed_perspective_with_boundary_outside_image(self):
         road = np.zeros((240, 640), np.uint8)
