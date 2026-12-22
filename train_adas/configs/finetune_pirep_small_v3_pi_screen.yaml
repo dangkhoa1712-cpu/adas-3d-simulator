@@ -1,0 +1,37 @@
+# Fine-tune v2 -> v3 for the Pi OV5647 filming the Test_adas_3D screen (domain adaptation by self-training).
+# pi_screen_v1 = 3,654 filtered real Pi frames, pseudo-labeled by v2 (uncertain pixels = 255,
+# cone/barrier detections dropped because Test_adas_3D has none -> hard negatives for dash-as-cone FP).
+# Synthetic sets stay in the mix so exact-label knowledge (cones, barriers, far lanes) is not forgotten.
+experiment_name: "B1_pirep_small_320x240_v3_pi"
+seed: 20261222
+use_cuda: true
+amp: true
+
+model:
+  arch: "pirep_small"
+  input_hw: [240, 320]
+  kwargs: {}
+
+data:
+  dataset_dirs:
+    - "datasets/synth_full_v1"
+    - "datasets/synth_video_hard_v2"
+    - "datasets/pi_screen_v1"
+  train_split: "train"
+  val_split: "val"
+  augment: true
+
+loss:
+  w_road: 1.0
+  w_lane: 2.6
+  w_det_hm: 1.35
+  w_det_reg: 1.55
+
+train:
+  init_weights: "checkpoints/B1_pirep_small_320x240_v2/best.pt"
+  epochs: 12
+  batch_size: 24
+  lr: 0.0004
+  weight_decay: 0.00015
+  num_workers: 0
+  early_stopping_patience: 6

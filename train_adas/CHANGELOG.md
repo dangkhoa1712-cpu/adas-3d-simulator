@@ -1,6 +1,14 @@
 # CHANGELOG — Nhiệm vụ B (`train_adas`)
 
 ## [Unreleased]
+### Added (2026-12-22 — model v3 for the Pi camera filming the 3D screen)
+- `ADAS_train_20261222`: 7,145 Pi OV5647 frames filtered by `data_tools/filter_pi_screen_images.py` + MobileNetV3 clustering → 3,654 kept; 3,491 moved to `ADAS_train_20261222/_loai_bo/<reason>/` (duplicate 2,870, not_sim 596 [code/desktop/cafe windows], real_photo_video 22, too_dark 3). Decisions in `ADAS_train_20261222/loc_anh.csv`.
+- `data_tools/pseudo_label_pi_screen.py` → `datasets/pi_screen_v1` (3,104 train / 550 val, split by session): v2 + h-flip TTA pseudo-labels, uncertain pixels = 255, cone/barrier detections dropped (Test_adas_3D renders only car/truck; 6,427 dash-as-cone FPs became negatives), ambiguous vehicle frames (438) have detection disabled.
+- `configs/finetune_pirep_small_v3_pi_screen.yaml` → `checkpoints/B1_pirep_small_320x240_v3_pi/` (12 epochs from v2, synthetic sets kept in the mix). Same ONNX graph (122 nodes, 0 ScatterND), same speed.
+- `evaluation/pi_screen_eval.py`: label-free metrics on held-out real Pi sessions (854 frames). v2 → v3: cone/barrier FP 0.136 → 0.000 per frame, vehicle blink 0.0152 → 0.0047, offset jitter median 5.73 → 3.76 %. Synthetic: TC8 det TP/FP 61/7 → 64/2, cone recall 0.848 → 0.886, ego IoU 0.9316 = 0.9316, straddle 4/4 at 100 %.
+- `infer_image.py` default model → v3. Pi deployment NOT done.
+- Limitation: pseudo-labels come from v2, so v3 cannot learn what v2 never saw (e.g. far vehicles v2 missed); no hand-labelled real ground truth yet.
+
 ### Fixed (2026-12-17 — straddling a dashed divider)
 - `deployment/ego_lane.py`: vehicle/obstacle boxes standing on the road are passed in as occluders; road-edge rows that are really a vehicle silhouette are excluded from the edge fit, and a side ≥50% occluded reuses the last trusted edge (≤15 frames). Fixes the ego lane collapsing (IoU 0.35) when a near car hides the road edge while the ego car sits on a divider.
 - Markings vanishing for a frame while following one lane of a multi-lane road now hold that lane (`held`) instead of ballooning to the whole road.

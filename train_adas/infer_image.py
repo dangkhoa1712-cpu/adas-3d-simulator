@@ -23,7 +23,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from deployment.pi_adas_adapter import DET_CLASS_NAMES, PiADASModelAdapter  # noqa: E402
 
-DEFAULT_MODEL = PROJECT_ROOT / "checkpoints" / "B1_pirep_small_320x240_v2" / "B1_pirep_small_320x240_v2_best.onnx"
+DEFAULT_MODEL = PROJECT_ROOT / "checkpoints" / "B1_pirep_small_320x240_v3_pi" / "B1_pirep_small_320x240_v3_pi_best.onnx"
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
 
